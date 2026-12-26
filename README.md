@@ -2,6 +2,17 @@
 
 Upload a PDF, preview it side by side, and ask questions powered by local embeddings (**FastEmbed + FAISS**) and fast **Groq** LLM inference.
 
+## Screenshots
+
+### Welcome Screen (Dark Theme)
+![PDF AI Welcome Screen - Dark Theme](assets/welcome-dark.jpg)
+
+### Chat View (Dark Theme)
+![PDF AI Chat View - Dark Theme](assets/chat-dark.png)
+
+### Chat View (Light Theme)
+![PDF AI Chat View - Light Theme](assets/chat-light.png)
+
 ## Features
 
 - **Modern 3-Column SaaS UI (`server.py` + `static/`)**

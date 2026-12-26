@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF AI — Your Documents. Your AI Assistant.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("pdf_ai_theme");
+        const theme =
+          saved === "dark" || saved === "light"
+            ? saved
+            : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Mobile backdrop -->
+    <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar-left" id="sidebarLeft" aria-label="Workspace navigation">
+      <div class="sidebar-header">
+        <button class="brand" id="brandBtn" type="button" title="PDF AI Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 3.5A1.5 1.5 0 0 1 7.5 2h6.379a1.5 1.5 0 0 1 1.06.44l3.621 3.62A1.5 1.5 0 0 1 19 7.12V20.5A1.5 1.5 0 0 1 17.5 22h-10A1.5 1.5 0 0 1 6 20.5v-17Z" fill="white" fill-opacity="0.96"/>
+              <path d="M14 2.5V6a1 1 0 0 0 1 1h3.5" stroke="#6366F1" stroke-width="1.4" stroke-linecap="round"/>
+              <path d="M9.2 12.2h5.6M9.2 15.2h3.8" stroke="#4F46E5" stroke-width="1.7" stroke-linecap="round"/>
+              <circle cx="15.3" cy="15.3" r="1.4" fill="#7C3AED"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">PDF AI</span>
+            <span class="brand-tag">Workspace</span>
+          </span>
+        </button>
+        <button
+          class="icon-btn"
+          id="collapseLeftBtn"
+          type="button"
+          title="Collapse sidebar"
+          aria-label="Collapse sidebar"
+        >
+          <i data-lucide="panel-left-close"></i>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button class="btn btn-primary btn-block" id="newChatBtn" type="button">
+          <i data-lucide="square-pen"></i>
+          <span>New Chat</span>
+        </button>
+        <button class="btn btn-secondary btn-block" id="sidebarUploadBtn" type="button">
+          <i data-lucide="upload"></i>
+          <span>Upload PDF</span>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <section class="sidebar-section">
+          <div class="section-heading">
+            <span>Recent Conversations</span>
+            <span class="section-count" id="convCount">0</span>
+          </div>
+          <div class="list-stack" id="conversationsList">
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row short"></div>
+          </div>
+        </section>
+
+        <section class="sidebar-section">
+          <div class="section-heading">
+            <span>Documents</span>
+            <span class="section-count" id="docCount">0</span>
+          </div>
+          <div class="list-stack" id="documentsList">
+            <div class="skeleton-card"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="footer-item" id="openSettingsBtn" type="button">
+          <i data-lucide="settings"></i>
+          <span>Settings</span>
+        </button>
+        <div class="profile-row" id="profileRow">
+          <div class="profile-avatar" aria-hidden="true">AI</div>
+          <div class="profile-meta">
+            <span class="profile-name">Local Workspace</span>
+            <span class="profile-status" id="apiStatusPill">
+              <span class="status-dot"></span>
+              Checking...
+            </span>
+          </div>
+          <button
+            class="icon-btn sm"
+            id="profileSettingsBtn"
+            type="button"
+            title="API & model settings"
+            aria-label="API and model settings"
+          >
+            <i data-lucide="chevrons-up-down"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CHAT AREA -->
+    <main class="main-panel" id="mainPanel">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            class="icon-btn"
+            id="toggleLeftBtn"
+            type="button"
+            title="Toggle sidebar"
+            aria-label="Toggle sidebar"
+          >
+            <i data-lucide="panel-left"></i>
+          </button>
+          <div class="topbar-doc" id="topbarDoc">
+            <span class="topbar-title" id="topbarTitle">New Chat</span>
+            <span class="doc-pill hidden" id="activeDocPill">
+              <i data-lucide="file-text"></i>
+              <span class="doc-pill-name" id="activeDocPillName"></span>
+              <span class="badge badge-ready" id="activeDocPillBadge">Ready</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button class="model-chip" id="modelChipBtn" type="button" title="Change AI model">
+            <i data-lucide="sparkles"></i>
+            <span id="modelChipText">openai/gpt-oss-20b</span>
+          </button>
+          <button
+            class="icon-btn"
+            id="themeToggleBtn"
+            type="button"
+            title="Switch to dark theme"
+            aria-label="Toggle dark and light theme"
+          >
+            <i data-lucide="moon"></i>
+          </button>
+          <button
+            class="icon-btn"
+            id="toggleRightBtn"
+            type="button"
+            title="Toggle PDF viewer"
+            aria-label="Toggle PDF viewer"
+          >
+            <i data-lucide="panel-right"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- API Key warning banner (shown only if GROQ_API_KEY missing) -->
+      <div class="config-banner hidden" id="configBanner" role="alert">
+        <i data-lucide="alert-triangle"></i>
+        <span>
+          <strong>GROQ_API_KEY is missing.</strong> Add it to your project <code>.env</code> file to enable AI answers.
+        </span>
+      </div>
+
+      <!-- Scrollable chat / welcome region -->
+      <div class="chat-scroll" id="chatScroll">
+        <!-- Welcome screen -->
+        <section class="welcome-screen" id="welcomeScreen">
+          <div class="welcome-aura" aria-hidden="true"></div>
+          <div class="welcome-inner">
+            <div class="hero-badge">
+              <i data-lucide="sparkles"></i>
+              <span>AI-Powered Document Intelligence</span>
+            </div>
+            <h1 class="hero-title">Your Documents. Your AI Assistant.</h1>
+            <p class="hero-subtitle">
+              Upload a PDF and start asking questions. Get instant answers from your documents.
+            </p>
+
+            <!-- Dropzone OR Active File Card -->
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload PDF dropzone">
+              <div class="dropzone-default" id="dropzoneDefault">
+                <div class="dropzone-icon">
+                  <i data-lucide="cloud-upload"></i>
+                </div>
+                <div class="dropzone-title">Drop your PDF here, or <span class="text-accent">browse</span></div>
+                <div class="dropzone-meta">Supports text-based PDFs up to 50 MB · Indexed locally on your device</div>
+              </div>
+
+              <div class="dropzone-uploading hidden" id="dropzoneUploading">
+                <div class="upload-row">
+                  <div class="file-icon-box indigo">
+                    <i data-lucide="file-text"></i>
+                  </div>
+                  <div class="upload-info">
+                    <div class="upload-filename" id="uploadFilename">document.pdf</div>
+                    <div class="upload-stage" id="uploadStage">Uploading PDF...</div>
+                  </div>
+                  <span class="badge badge-processing">Processing</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-bar" id="uploadProgressBar"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Active document summary card shown when a PDF is selected on welcome screen -->
+            <div class="active-file-card hidden" id="welcomeFileCard">
+              <div class="file-icon-box indigo">
+                <i data-lucide="file-check-2"></i>
+              </div>
+              <div class="active-file-info">
+                <div class="active-file-name" id="welcomeFileName"></div>
+                <div class="active-file-meta" id="welcomeFileMeta"></div>
+              </div>
+              <span class="badge badge-ready">Ready</span>
+              <button class="btn btn-ghost sm" id="welcomeChangePdfBtn" type="button">
+                <i data-lucide="upload"></i>
+                <span>Replace</span>
+              </button>
+            </div>
+
+            <!-- Suggested prompt cards -->
+            <div class="prompt-grid" id="promptGrid">
+              <button class="prompt-card" type="button" data-prompt="Summarize this document clearly with an overview and main takeaways.">
+                <span class="prompt-icon indigo"><i data-lucide="align-left"></i></span>
+                <span class="prompt-content">
+                  <span class="prompt-title">Summarize this document</span>
+                  <span class="prompt-desc">Get a concise overview and main takeaways</span>
+                </span>
+                <i class="prompt-arrow" data-lucide="arrow-up-right"></i>
+              </button>
+
+              <button class="prompt-card" type="button" data-prompt="Extract the key points and action items from this document as bullet points.">
+                <span class="prompt-icon violet"><i data-lucide="list-checks"></i></span>
+                <span class="prompt-content">
+                  <span class="prompt-title">Extract key points</span>
+                  <span class="prompt-desc">Pull out essential insights and steps</span>
+                </span>
+                <i class="prompt-arrow" data-lucide="arrow-up-right"></i>
+              </button>
+
+              <button class="prompt-card" type="button" data-prompt="Explain the most complex concepts or technical terms in this document in simple language.">
+                <span class="prompt-icon blue"><i data-lucide="lightbulb"></i></span>
+                <span class="prompt-content">
+                  <span class="prompt-title">Explain complex concepts</span>
+                  <span class="prompt-desc">Break down technical details simply</span>
+                </span>
+                <i class="prompt-arrow" data-lucide="arrow-up-right"></i>
+              </button>
+
+              <button class="prompt-card" type="button" data-prompt="Find the most important information, numbers, names, requirements, or commands in this document.">
+                <span class="prompt-icon slate"><i data-lucide="search"></i></span>
+                <span class="prompt-content">
+                  <span class="prompt-title">Find important information</span>
+                  <span class="prompt-desc">Surface key facts, figures, and details</span>
+                </span>
+                <i class="prompt-arrow" data-lucide="arrow-up-right"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Active messages stream -->
+        <section class="messages-container hidden" id="messagesContainer" aria-live="polite"></section>
+      </div>
+
+      <!-- Floating bottom chat input -->
+      <div class="composer-wrap">
+        <div class="composer-box" id="composerBox">
+          <button
+            class="icon-btn composer-attach"
+            id="attachPdfBtn"
+            type="button"
+            title="Attach or upload PDF"
+            aria-label="Attach or upload PDF"
+          >
+            <i data-lucide="paperclip"></i>
+          </button>
+          <textarea
+            id="chatInput"
+            class="composer-input"
+            rows="1"
+            placeholder="Ask anything about your PDF..."
+            aria-label="Ask anything about your PDF"
+          ></textarea>
+          <button
+            class="send-btn"
+            id="sendBtn"
+            type="button"
+            title="Send message (Enter)"
+            aria-label="Send message"
+            disabled
+          >
+            <i data-lucide="arrow-up"></i>
+          </button>
+        </div>
+        <div class="composer-hint">
+          <span id="composerDocHint">No PDF selected — upload one to start chatting</span>
+          <span class="hint-keys"><kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- RESIZE HANDLE -->
+    <div
+      class="resize-handle"
+      id="resizeHandle"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize PDF viewer"
+      title="Drag to resize PDF viewer"
+    ></div>
+
+    <!-- RIGHT SIDEBAR: PDF VIEWER -->
+    <aside class="sidebar-right" id="sidebarRight" aria-label="PDF document viewer">
+      <div class="viewer-header">
+        <div class="viewer-title-group">
+          <i data-lucide="file-text"></i>
+          <span class="viewer-filename" id="viewerFilename">No document open</span>
+        </div>
+        <div class="viewer-header-actions">
+          <button
+            class="icon-btn sm"
+            id="viewerDownloadBtn"
+            type="button"
+            title="Download PDF"
+            aria-label="Download PDF"
+            disabled
+          >
+            <i data-lucide="download"></i>
+          </button>
+          <button
+            class="icon-btn sm"
+            id="viewerFullscreenBtn"
+            type="button"
+            title="Full-screen preview"
+            aria-label="Full-screen preview"
+            disabled
+          >
+            <i data-lucide="maximize-2"></i>
+          </button>
+          <button
+            class="icon-btn sm"
+            id="collapseRightBtn"
+            type="button"
+            title="Close PDF viewer"
+            aria-label="Close PDF viewer"
+          >
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="viewer-toolbar" id="viewerToolbar">
+        <div class="toolbar-group">
+          <button class="icon-btn sm" id="prevPageBtn" type="button" title="Previous page" aria-label="Previous page" disabled>
+            <i data-lucide="chevron-left"></i>
+          </button>
+          <div class="page-indicator">
+            <input
+              type="number"
+              id="pageInput"
+              class="page-input"
+              value="1"
+              min="1"
+              aria-label="Current page"
+              disabled
+            />
+            <span class="page-total" id="pageTotal">/ 0</span>
+          </div>
+          <button class="icon-btn sm" id="nextPageBtn" type="button" title="Next page" aria-label="Next page" disabled>
+            <i data-lucide="chevron-right"></i>
+          </button>
+        </div>
+
+        <div class="toolbar-divider"></div>
+
+        <div class="toolbar-group">
+          <button class="icon-btn sm" id="zoomOutBtn" type="button" title="Zoom out" aria-label="Zoom out" disabled>
+            <i data-lucide="minus"></i>
+          </button>
+          <span class="zoom-label" id="zoomLabel">100%</span>
+          <button class="icon-btn sm" id="zoomInBtn" type="button" title="Zoom in" aria-label="Zoom in" disabled>
+            <i data-lucide="plus"></i>
+          </button>
+          <button class="icon-btn sm" id="fitWidthBtn" type="button" title="Fit to width" aria-label="Fit to width" disabled>
+            <i data-lucide="scan"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="viewer-stage" id="viewerStage">
+        <div class="viewer-empty" id="viewerEmpty">
+          <div class="empty-illustration">
+            <i data-lucide="file-search"></i>
+          </div>
+          <div class="empty-title">No PDF loaded</div>
+          <div class="empty-desc">Upload or select a document to preview pages side by side with your chat.</div>
+          <button class="btn btn-secondary" id="viewerUploadBtn" type="button">
+            <i data-lucide="upload"></i>
+            <span>Upload PDF</span>
+          </button>
+        </div>
+
+        <div class="viewer-skeleton hidden" id="viewerSkeleton">
+          <div class="skeleton-page"></div>
+        </div>
+
+        <div class="viewer-canvas-wrap hidden" id="viewerCanvasWrap">
+          <canvas id="pdfCanvas" class="pdf-canvas"></canvas>
+        </div>
+
+        <iframe id="pdfFallbackFrame" class="pdf-fallback-frame hidden" title="PDF preview"></iframe>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Hidden file input -->
+  <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden />
+
+  <!-- FULLSCREEN PDF MODAL -->
+  <div class="modal-backdrop hidden" id="fullscreenModal" role="dialog" aria-modal="true" aria-label="Full-screen PDF preview">
+    <div class="fullscreen-sheet">
+      <div class="viewer-header">
+        <div class="viewer-title-group">
+          <i data-lucide="file-text"></i>
+          <span class="viewer-filename" id="fsFilename">Document</span>
+        </div>
+        <div class="viewer-toolbar compact">
+          <div class="toolbar-group">
+            <button class="icon-btn sm" id="fsPrevBtn" type="button" aria-label="Previous page">
+              <i data-lucide="chevron-left"></i>
+            </button>
+            <span class="fs-page-text" id="fsPageText">1 / 1</span>
+            <button class="icon-btn sm" id="fsNextBtn" type="button" aria-label="Next page">
+              <i data-lucide="chevron-right"></i>
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <button class="icon-btn sm" id="fsZoomOutBtn" type="button" aria-label="Zoom out">
+              <i data-lucide="minus"></i>
+            </button>
+            <span class="zoom-label" id="fsZoomLabel">125%</span>
+            <button class="icon-btn sm" id="fsZoomInBtn" type="button" aria-label="Zoom in">
+              <i data-lucide="plus"></i>
+            </button>
+          </div>
+        </div>
+        <button class="icon-btn sm" id="closeFullscreenBtn" type="button" title="Close (Esc)" aria-label="Close full-screen preview">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="viewer-stage fullscreen-stage" id="fsStage">
+        <div class="viewer-canvas-wrap">
+          <canvas id="fsCanvas" class="pdf-canvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Settings</h2>
+          <p class="modal-subtitle">Configure your AI model and local document retrieval.</p>
+        </div>
+        <button class="icon-btn sm" id="closeSettingsBtn" type="button" aria-label="Close settings">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="status-card" id="settingsStatusCard">
+          <div class="status-card-left">
+            <div class="file-icon-box indigo">
+              <i data-lucide="key-round"></i>
+            </div>
+            <div>
+              <div class="status-card-title">Groq API Connection</div>
+              <div class="status-card-sub" id="settingsApiSub">Loaded from .env file</div>
+            </div>
+          </div>
+          <span class="badge badge-ready" id="settingsApiBadge">Connected</span>
+        </div>
+
+        <label class="form-field">
+          <span class="form-label">Chat Model</span>
+          <select id="settingsModelSelect" class="form-control"></select>
+        </label>
+
+        <div class="form-row">
+          <label class="form-field">
+            <span class="form-label">
+              Temperature
+              <span class="form-value" id="tempValue">0.0</span>
+            </span>
+            <input type="range" id="settingsTempInput" class="range-input" min="0" max="1" step="0.1" value="0" />
+            <span class="form-help">Lower values stay strictly factual.</span>
+          </label>
+
+          <label class="form-field">
+            <span class="form-label">
+              Context Chunks (top-k)
+              <span class="form-value" id="topKValue">4</span>
+            </span>
+            <input type="range" id="settingsTopKInput" class="range-input" min="1" max="8" step="1" value="4" />
+            <span class="form-help">More chunks give broader document recall.</span>
+          </label>
+        </div>
+
+        <div class="info-strip">
+          <i data-lucide="cpu"></i>
+          <span>Embeddings run locally on your machine using <strong>BAAI/bge-small-en-v1.5</strong> (FAISS vector search).</span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelSettingsBtn" type="button">Cancel</button>
+        <button class="btn btn-primary" id="saveSettingsBtn" type="button">
+          <i data-lucide="check"></i>
+          <span>Save Changes</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RENAME MODAL -->
+  <div class="modal-backdrop hidden" id="renameModal" role="dialog" aria-modal="true" aria-label="Rename conversation">
+    <div class="modal-card compact-modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Rename Conversation</h2>
+        <button class="icon-btn sm" id="closeRenameBtn" type="button" aria-label="Close">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="form-field">
+          <span class="form-label">Title</span>
+          <input type="text" id="renameInput" class="form-control" maxlength="120" placeholder="Enter a title..." />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelRenameBtn" type="button">Cancel</button>
+        <button class="btn btn-primary" id="confirmRenameBtn" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
